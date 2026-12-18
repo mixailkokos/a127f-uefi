@@ -36,6 +36,11 @@ clone_at() {
 clone_at "$ROOT/Common/edk2" "$EDK2_REPO" "$EDK2_COMMIT"
 git -C "$ROOT/Common/edk2" submodule update --init --recursive --depth 1
 
+# BaseTools host tools in this edk2 revision are built with -Werror, which
+# fails on warnings from newer host GCC (e.g. -Wvla-parameter in Brotli).
+sed -i 's/-Werror/-Wno-error/g' \
+    "$ROOT/Common/edk2/BaseTools/Source/C/Makefiles/header.makefile"
+
 clone_at "$ROOT/Common/edk2-platforms" "$EDK2_PLATFORMS_REPO" "$EDK2_PLATFORMS_COMMIT"
 
 clone_at "$ROOT/Platform/EFI_Binaries" "$EFI_BINARIES_REPO" "$EFI_BINARIES_BRANCH"
