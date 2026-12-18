@@ -14,7 +14,6 @@
 
 [BuildOptions.common]
   GCC:*_*_AARCH64_CC_FLAGS     = -DENABLE_SIMPLE_INIT
-  CLANG38:*_*_AARCH64_CC_FLAGS = -DENABLE_SIMPLE_INIT
 
 [PcdsFixedAtBuild.common]
   gSamsungTokenSpaceGuid.PcdMipiFrameBufferWidth|720

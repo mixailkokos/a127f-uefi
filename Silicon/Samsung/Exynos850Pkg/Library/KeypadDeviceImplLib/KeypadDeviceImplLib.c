@@ -46,9 +46,9 @@ KeySetState(UINT16 ScanCode, CHAR16 UnicodeChar, BOOLEAN Value)
 
   if (UnicodeChar && UnicodeChar < 0x7f) {
     if (Value)
-      BitmapSet(gBitmapUnicodeChars, ScanCode);
+      BitmapSet(gBitmapUnicodeChars, UnicodeChar);
     else
-      BitmapClear(gBitmapUnicodeChars, ScanCode);
+      BitmapClear(gBitmapUnicodeChars, UnicodeChar);
   }
 }
 
@@ -60,7 +60,7 @@ STATIC inline BOOLEAN KeyGetState(UINT16 ScanCode, CHAR16 UnicodeChar)
   }
 
   if (UnicodeChar && UnicodeChar < 0x7f) {
-    if (!BitmapTest(gBitmapUnicodeChars, ScanCode))
+    if (!BitmapTest(gBitmapUnicodeChars, UnicodeChar))
       return FALSE;
   }
 
@@ -169,6 +169,29 @@ STATIC KEY_CONTEXT_PRIVATE KeyContextVolumeDown;
 
 STATIC KEY_CONTEXT_PRIVATE *KeyList[] = { &KeyContextVolumeDown, &KeyContextVolumeUp, &KeyContextPower };
 
+STATIC BOOLEAN mChordLatched = FALSE;
+
+STATIC inline VOID
+LibKeyResetKeyState(KEY_CONTEXT *Context)
+{
+  KeySetState(
+      Context->KeyData.Key.ScanCode, Context->KeyData.Key.UnicodeChar,
+      FALSE);
+  Context->Time      = 0;
+  Context->State     = KEYSTATE_RELEASED;
+  Context->Repeat    = FALSE;
+  Context->Longpress = FALSE;
+}
+
+STATIC BOOLEAN
+LibKeyIsPressed(KEY_CONTEXT_PRIVATE *Context)
+{
+  UINT32 PinAddr  = ((Context->PioBase + Context->BankOffset) + 0x4);
+  UINT32 PinState = MmioRead32(PinAddr);
+
+  return (PinState & (1U << Context->PinNum)) == 0;
+}
+
 STATIC
 VOID KeypadInitializeKeyContextPrivate(KEY_CONTEXT_PRIVATE *Context)
 {
@@ -241,6 +264,8 @@ EFI_STATUS EFIAPI KeypadDeviceImplReset(KEYPAD_DEVICE_PROTOCOL *This)
   LibKeyInitializeKeyContext(&KeyContextPower.EfiKeyContext);
   KeyContextPower.EfiKeyContext.KeyData.Key.UnicodeChar = CHAR_CARRIAGE_RETURN;
 
+  mChordLatched = FALSE;
+
   return EFI_SUCCESS;
 }
 
@@ -248,38 +273,42 @@ EFI_STATUS KeypadDeviceImplGetKeys(
     KEYPAD_DEVICE_PROTOCOL *This, KEYPAD_RETURN_API *KeypadReturnApi,
     UINT64 Delta)
 {
-    BOOLEAN IsPressed;
-    BOOLEAN VolumeDownPressed = FALSE;
-    BOOLEAN VolumeUpPressed = FALSE;
-    UINTN Index;
+    BOOLEAN RawVolumeDown;
+    BOOLEAN RawVolumeUp;
+    BOOLEAN ChordHeld;
+    BOOLEAN SuppressVolume;
 
-    // KeyList order: VolumeDown, VolumeUp, Power.
-    for (Index = 0; Index < (sizeof(KeyList) / sizeof(KeyList[0])); Index++) {
-        KEY_CONTEXT_PRIVATE *Context = KeyList[Index];
+    // Read both volume keys first so the chord is seen in the same poll.
+    RawVolumeDown = LibKeyIsPressed(&KeyContextVolumeDown);
+    RawVolumeUp   = LibKeyIsPressed(&KeyContextVolumeUp);
+    ChordHeld     = RawVolumeDown && RawVolumeUp;
 
-        IsPressed = FALSE;
-
-        if (Context == &KeyContextPower) {
-            // Synthetic power/select key: both volume keys held together.
-            IsPressed = VolumeDownPressed && VolumeUpPressed;
-        } else {
-            UINT32 PinAddr = ((Context->PioBase + Context->BankOffset) + 0x4);
-            UINT32 PinState = MmioRead32(PinAddr);
-
-            if ( !(PinState & (1 << Context->PinNum)) ) {
-                IsPressed = TRUE;
-            }
-
-            if (Context == &KeyContextVolumeDown) {
-                VolumeDownPressed = IsPressed;
-            } else if (Context == &KeyContextVolumeUp) {
-                VolumeUpPressed = IsPressed;
-            }
-        }
-
-        LibKeyUpdateKeyStatus(
-            &Context->EfiKeyContext, KeypadReturnApi, IsPressed, Delta);
+    // Keep suppressing volume keys until both are released, otherwise lifting
+    // the fingers one after another would emit a stray volume event.
+    if (ChordHeld) {
+        mChordLatched = TRUE;
+    } else if (!RawVolumeDown && !RawVolumeUp) {
+        mChordLatched = FALSE;
     }
+
+    SuppressVolume = ChordHeld || mChordLatched;
+
+    if (SuppressVolume) {
+        // Drop any half-finished single-key press so the chord is a clean Enter.
+        LibKeyResetKeyState(&KeyContextVolumeDown.EfiKeyContext);
+        LibKeyResetKeyState(&KeyContextVolumeUp.EfiKeyContext);
+        LibKeyUpdateKeyStatus(
+            &KeyContextPower.EfiKeyContext, KeypadReturnApi, ChordHeld, Delta);
+        return EFI_SUCCESS;
+    }
+
+    LibKeyUpdateKeyStatus(
+        &KeyContextVolumeDown.EfiKeyContext, KeypadReturnApi, RawVolumeDown,
+        Delta);
+    LibKeyUpdateKeyStatus(
+        &KeyContextVolumeUp.EfiKeyContext, KeypadReturnApi, RawVolumeUp, Delta);
+    LibKeyUpdateKeyStatus(
+        &KeyContextPower.EfiKeyContext, KeypadReturnApi, FALSE, Delta);
 
     return EFI_SUCCESS;
 }

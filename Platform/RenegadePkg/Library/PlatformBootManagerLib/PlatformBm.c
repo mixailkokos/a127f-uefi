@@ -480,6 +480,8 @@ VOID PlatformRegisterOptionsAndKeys(VOID)
 **/
 VOID EFIAPI PlatformBootManagerBeforeConsole(VOID)
 {
+  EFI_STATUS Status;
+
   //
   // Signal EndOfDxe PI Event
   //
@@ -516,21 +518,28 @@ VOID EFIAPI PlatformBootManagerBeforeConsole(VOID)
   EfiBootManagerUpdateConsoleVariable(
       ConIn, (EFI_DEVICE_PATH_PROTOCOL *)&mUsbKeyboard, NULL);
 
-  EFI_HANDLE *              handles;
+  EFI_HANDLE               *handles;
   UINTN                     NoHandles;
+  UINTN                     HandleIndex;
   EFI_DEVICE_PATH_PROTOCOL *devicehandle;
-  /*CHAR16 *devicepathtxt;*/
-  // EfiBootManagerUpdateConsoleVariable(ConIn,
-  //  (EFI_DEVICE_PATH_PROTOCOL*)&gQcomKeypadDeviceGuid, NULL);
-  gBS->LocateHandleBuffer(
+
+  //
+  // Add the device path of every SimpleTextInputEx provider to ConIn.
+  // The built-in keypad can be at any index depending on driver load order,
+  // so don't assume a fixed slot.
+  //
+  Status = gBS->LocateHandleBuffer(
       ByProtocol, &gEfiSimpleTextInputExProtocolGuid, NULL, &NoHandles,
       &handles);
-  devicehandle = DevicePathFromHandle(handles[1]);
-  EfiBootManagerUpdateConsoleVariable(
-      ConIn, devicehandle, NULL); /*
-            devicepathtxt = ConvertDevicePathToText(devicehandle,TRUE,TRUE);
-            DEBUG((DEBUG_ERROR,"There are %s handles\n",devicepathtxt));
-            ASSERT(0);*/
+  if (!EFI_ERROR(Status)) {
+    for (HandleIndex = 0; HandleIndex < NoHandles; HandleIndex++) {
+      devicehandle = DevicePathFromHandle(handles[HandleIndex]);
+      if (devicehandle != NULL) {
+        EfiBootManagerUpdateConsoleVariable(ConIn, devicehandle, NULL);
+      }
+    }
+    FreePool(handles);
+  }
 
   //
   // Add the hardcoded serial console device path to ConIn, ConOut, ErrOut.

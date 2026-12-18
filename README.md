@@ -18,7 +18,7 @@ Built by GitHub Actions (`.github/workflows/build.yml`):
 | `boot-a127f.tar` | Odin AP package containing `boot.img` |
 | `boot.img` | Same image, for manual flashing |
 | `uefi-a127f-kernel` | BootShim + UEFI FD |
-| `exynos850_UEFI.fd` | Raw EDK2 firmware volume |
+| `EXYNOS850_UEFI.fd` | Raw EDK2 firmware volume |
 
 The boot image keeps the stock A127F header values (`base 0x10000000`,
 `kernel_offset 0x8000`, `ramdisk_offset 0x1000000`, `dtb_offset 0`,

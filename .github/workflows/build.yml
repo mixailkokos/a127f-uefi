@@ -41,7 +41,8 @@ jobs:
       - name: Verify boot image
         run: |
           ls -lh workspace/boot.img workspace/boot-a127f.tar workspace/uefi-a127f-kernel
-          ls -lh workspace/Build/a127f/RELEASE_CLANG38/FV/
+          test -f workspace/Build/a127f/RELEASE_CLANG38/FV/EXYNOS850_UEFI.fd
+          ls -lh workspace/Build/a127f/RELEASE_CLANG38/FV/EXYNOS850_UEFI.fd
           python3 - <<'PY'
           import struct
           data = open('workspace/boot.img', 'rb').read(1660)
@@ -65,7 +66,7 @@ jobs:
             workspace/boot.img
             workspace/boot-a127f.tar
             workspace/uefi-a127f-kernel
-            workspace/Build/a127f/RELEASE_CLANG38/FV/exynos850_UEFI.fd
+            workspace/Build/a127f/RELEASE_CLANG38/FV/EXYNOS850_UEFI.fd
             build.log
           if-no-files-found: error
 
