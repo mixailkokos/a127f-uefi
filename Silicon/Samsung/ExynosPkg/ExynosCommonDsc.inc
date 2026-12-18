@@ -247,7 +247,6 @@
 !else
   AuthVariableLib|MdeModulePkg/Library/AuthVariableLibNull/AuthVariableLibNull.inf
 !endif
-  VariableFlashInfoLib|MdeModulePkg/Library/BaseVariableFlashInfoLib/BaseVariableFlashInfoLib.inf
 
   # System Reset
 !if !$(IMPLEMENTS_CUSTOM_RESETLIB) == 1
@@ -390,7 +389,7 @@
   ArmPkg/Drivers/CpuDxe/CpuDxe.inf {
     <LibraryClasses>
     !if $(NO_EXCEPTION_DISPLAY) == TRUE
-      SerialPortLib|Common/edk2/MdePkg/Library/BaseSerialPortLibNull/BaseSerialPortLibNull.inf
+      SerialPortLib|MdePkg/Library/BaseSerialPortLibNull/BaseSerialPortLibNull.inf
     !else
       SerialPortLib|Silicon/Samsung/ExynosPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.inf
     !endif
