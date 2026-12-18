@@ -1,0 +1,15 @@
+[Defines]
+  DEC_SPECIFICATION              = 0x0001001A
+  PACKAGE_NAME                   = exynos850Pkg
+  PACKAGE_GUID                   = 1618c178-56f6-41cb-85e3-7d642104720b
+  PACKAGE_VERSION                = 1.0
+
+[Includes]
+  Include
+
+[Guids]
+  gexynos850PkgTokenSpaceGuid        = { 0xced6e536, 0xb5a8, 0x4d19, { 0x90, 0x91, 0x32, 0xa9, 0x6b, 0x67, 0x09, 0x80 } }
+
+[PcdsFixedAtBuild.common]
+
+

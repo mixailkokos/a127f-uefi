@@ -1,0 +1,78 @@
+name: Build A127F UEFI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: a127f (Exynos 850)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev clang lld llvm iasl nasm \
+            gcc-aarch64-linux-gnu python3 python3-distutils \
+            python3-pil python3-git gettext
+
+      - name: Fetch pinned dependencies
+        run: |
+          chmod +x scripts/fetch-deps.sh build.sh
+          ./scripts/fetch-deps.sh
+
+      - name: Build
+        run: |
+          set -o pipefail
+          ./build.sh --device a127f 2>&1 | tee build.log
+
+      - name: Verify boot image
+        run: |
+          ls -lh workspace/boot.img workspace/boot-a127f.tar workspace/uefi-a127f-kernel
+          ls -lh workspace/Build/a127f/RELEASE_CLANG38/FV/
+          python3 - <<'PY'
+          import struct
+          data = open('workspace/boot.img', 'rb').read(1660)
+          magic, ksize, kaddr, rsize, raddr, ssize, saddr, tags, page, hv, osv = struct.unpack('<8s10I', data[:48])
+          assert magic == b'ANDROID!', magic
+          dtb_size, dtb_addr = struct.unpack('<IQ', data[1648:1660])
+          print(f'kernel={ksize:#x} kernel_addr={kaddr:#x} ramdisk={rsize:#x} ramdisk_addr={raddr:#x}')
+          print(f'page={page} header_version={hv} os_version={osv:#x} dtb={dtb_size:#x} dtb_addr={dtb_addr:#x}')
+          assert kaddr == 0x10008000
+          assert raddr == 0x11000000
+          assert dtb_addr == 0x10000000
+          assert dtb_size > 0
+          PY
+          tar -tf workspace/boot-a127f.tar
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: a127f-uefi
+          path: |
+            workspace/boot.img
+            workspace/boot-a127f.tar
+            workspace/uefi-a127f-kernel
+            workspace/Build/a127f/RELEASE_CLANG38/FV/exynos850_UEFI.fd
+            build.log
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a127f-build-log
+          path: build.log
+          if-no-files-found: ignore
