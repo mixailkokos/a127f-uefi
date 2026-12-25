@@ -58,6 +58,44 @@ jobs:
           PY
           tar -tf workspace/boot-a127f.tar
 
+      - name: Verify Reboot Mode menu in firmware
+        run: |
+          python3 - <<'PY'
+          import lzma
+          data = open('workspace/Build/a127f/RELEASE_CLANG38/FV/EXYNOS850_UEFI.fd', 'rb').read()
+          guid = bytes.fromhex('98584eee143959429d6edc7bd79403cf')
+          pos = 0
+          fv = None
+          while True:
+              pos = data.find(guid, pos)
+              if pos < 0:
+                  break
+              sec = pos - 4
+              size = int.from_bytes(data[sec:sec+3], 'little')
+              doff = int.from_bytes(data[pos+16:pos+18], 'little')
+              try:
+                  blob = lzma.decompress(data[sec+doff:sec+size])
+              except lzma.LZMAError:
+                  pos += 1
+                  continue
+              if len(blob) > 1000000:
+                  fv = blob
+                  break
+              pos += 1
+          assert fv is not None, 'LZMA firmware volume not found'
+          for marker in (
+              b'REBOOT MODE',
+              b'1. Continue to normal boot',
+              b'2. Recovery Boot',
+              b'3. Download Mode',
+              b'4. Power Off',
+              b'Rebooting...',
+              b'Powering off...',
+          ):
+              assert marker in fv, marker
+          print('Reboot Mode menu strings present in firmware')
+          PY
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:

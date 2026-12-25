@@ -36,13 +36,57 @@ Keep a copy of the stock firmware; this build has not been tested on real
 A127F hardware. Display bring-up and the synthetic key mapping are based on
 the Exynos 850 register map and may need adjustment.
 
-## Controls
+## Reboot Mode (Galaxy Watch 6 style)
 
-- Volume Down / Volume Up: move in the menu
+When the UEFI image starts, it draws a black **REBOOT MODE** screen like the
+Galaxy Watch 6 boot menu:
+
+```text
+REBOOT MODE
+1. Continue to normal boot
+2. Recovery Boot
+3. Download Mode
+4. Power Off
+```
+
+The title is orange, the selected line is blue, the other lines are white.
+"3. Download Mode" replaces the Watch's "Wireless Download", which the A12
+does not have.
+
+### Controls
+
+- Volume Up / Volume Down (short press): move the blue selection
+- Hold Volume Up or Volume Down (~0.7 s): confirm the selected item
+- Both volume keys together: confirm (same chord as Enter in SimpleInit)
+- If "1. Continue to normal boot" stays selected, the menu automatically
+  continues after 8 seconds. Moving the selection cancels the countdown.
+
+### Actions
+
+| Item | What it does |
+| --- | --- |
+| 1. Continue to normal boot | Closes Reboot Mode and continues the normal UEFI boot flow (SimpleInit / boot options). Booting Android directly from UEFI is not implemented yet. |
+| 2. Recovery Boot | Writes `0x12345604` to PMU INFORM3 (`0x1186080C`), then triggers PMU software reset (`0x11863A00 = 2`). S-Boot reads PINFORM and enters recovery. |
+| 3. Download Mode | Writes `0x12345601` to PMU INFORM3, then triggers the same PMU software reset, so S-Boot enters Download (Odin) mode. |
+| 4. Power Off | Clears PS_HOLD bit 8 (`0x1186030C`) to power the PMIC off, with PSCI shutdown as fallback. |
+
+While rebooting it shows a white `Rebooting...` screen (or `Powering off...`),
+matching the Watch's minimal pixel-font look. The menu is drawn directly on
+the GOP framebuffer with a built-in 5x7 font, so it does not depend on
+SimpleInit or a font package.
+
+### Other controls (after Reboot Mode)
+
+- Volume Down / Volume Up: move in the SimpleInit menu
 - Both volume keys together: Enter / select (the real power key is on the
   PMIC, not a GPIO, so it cannot be read by the keypad driver)
 - Long press both volume keys: Enter
 - USB keyboard and USB mouse are supported by EDK2
+
+The Reboot Mode menu, like the rest of this port, has **not been tested on
+real SM-A127F hardware** yet. Register addresses and reset reasons come from
+the stock A127F DTB and Samsung kernel sources (`exynos-reboot.c`,
+`sec_reboot.c`).
 
 ## Building
 
