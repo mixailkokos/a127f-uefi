@@ -27,6 +27,9 @@
 [Sources]
   PlatformBm.c
   PlatformBm.h
+  WatchRebootMode.c
+  WatchRebootMode.h
+  WatchRebootModeFont.h
 
 [Packages]
   EmbeddedPkg/EmbeddedPkg.dec
@@ -37,6 +40,7 @@
   SimpleInit.dec
 
 [LibraryClasses]
+  ArmLib
   BaseLib
   BaseMemoryLib
   BootLogoLib
@@ -45,10 +49,12 @@
   DevicePathLib
   DxeServicesLib
   HobLib
+  IoLib
   MemoryAllocationLib
   MsPlatformDevicesLib
   PcdLib
   PrintLib
+  TimerLib
   UefiBootManagerLib
   UefiBootServicesTableLib
   UefiLib

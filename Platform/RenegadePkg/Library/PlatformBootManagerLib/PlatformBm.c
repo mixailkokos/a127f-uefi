@@ -34,6 +34,9 @@
 #include <Protocol/PlatformBootManager.h>
 
 #include "PlatformBm.h"
+#ifdef ENABLE_WATCH_REBOOT_MODE
+#include "WatchRebootMode.h"
+#endif
 
 #define DP_NODE_LEN(Type)                                                      \
   {                                                                            \
@@ -686,6 +689,14 @@ VOID EFIAPI PlatformBootManagerAfterConsole(VOID)
   //
   PlatformRegisterFvBootOption(
       &gUefiShellFileGuid, L"UEFI Shell", LOAD_OPTION_ACTIVE);
+
+#ifdef ENABLE_WATCH_REBOOT_MODE
+  //
+  // Galaxy Watch-style Reboot Mode menu. Returns only when continuing to the
+  // normal UEFI boot flow; Recovery/Download/Power Off do not return.
+  //
+  WatchRebootModeMenu();
+#endif
 
 #ifdef ENABLE_LINUX_SIMPLE_MASS_STORAGE
   //

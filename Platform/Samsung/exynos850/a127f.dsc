@@ -13,7 +13,7 @@
 !include Platform/Samsung/exynos850/exynos850.dsc
 
 [BuildOptions.common]
-  GCC:*_*_AARCH64_CC_FLAGS     = -DENABLE_SIMPLE_INIT
+  GCC:*_*_AARCH64_CC_FLAGS     = -DENABLE_SIMPLE_INIT -DENABLE_WATCH_REBOOT_MODE=1
 
 [PcdsFixedAtBuild.common]
   gSamsungTokenSpaceGuid.PcdMipiFrameBufferWidth|720
