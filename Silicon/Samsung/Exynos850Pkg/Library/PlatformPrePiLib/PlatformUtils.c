@@ -16,19 +16,14 @@
 
 VOID InitializeSharedUartBuffers(VOID)
 {
-  INTN* pFbConPosition = (INTN*)(FixedPcdGet32(PcdMipiFrameBufferAddress) + (FixedPcdGet32(PcdMipiFrameBufferWidth) * 
-                                                                              FixedPcdGet32(PcdMipiFrameBufferHeight) * 
-                                                                              FixedPcdGet32(PcdMipiFrameBufferPixelBpp) / 8));
-
-  *(pFbConPosition + 0) = 0;
-  *(pFbConPosition + 1) = 0;
+  // FrameBufferSerialPortLib keeps its own cursor position; the old
+  // shared-cursor slot at FB base + frame size is outside the A127F
+  // framebuffer mapping (0xFA465000) and faults on real hardware.
 }
 
 VOID UartInit(VOID)
 {
   SerialPortInitialize();
-
-  InitializeSharedUartBuffers();
 
   DEBUG((EFI_D_INFO, "\nRenegade Project edk2-exynos (AArch64)\n"));
   DEBUG(
@@ -52,4 +47,16 @@ VOID PlatformInitialize()
     base[i] = 0;
   }
   UartInit();
+
+  // Early liveness marker: a bright green bar at the top of the framebuffer.
+  // If it shows up after the bootloader warning, BootShim + PrePi ran.
+  {
+    UINT8 *Bar = (UINT8 *)0xFA000000ull;
+    for (UINTN i = 0; i < 8 * FixedPcdGet32(PcdMipiFrameBufferWidth) * 4; i += 4) {
+      Bar[i + 0] = 0x00; // B
+      Bar[i + 1] = 0xFF; // G
+      Bar[i + 2] = 0x00; // R
+      Bar[i + 3] = 0xFF; // A
+    }
+  }
 }

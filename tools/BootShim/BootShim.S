@@ -49,6 +49,7 @@ _Start:
 	cmp	x4, x5
 	beq	_Entry
 	ldr	x6,	_StackSize
+	mov	x9, x6
 
 _CopyLoop:
 	ldp	x2, x3, [x4], #16
@@ -56,6 +57,18 @@ _CopyLoop:
 	subs	x6, x6, #16
 	b.ne	_CopyLoop
 	ldr	x5, _StackBase
+
+	/* Make the relocated firmware visible if S-Boot left caches on */
+	mov	x7, x5
+_CleanLoop:
+	dc	cvac, x7
+	add	x7, x7, #64
+	subs	x9, x9, #64
+	b.ne	_CleanLoop
+	dsb	sy
+	ic	iallu
+	dsb	sy
+	isb
 
 _Entry:
 	br	x5
