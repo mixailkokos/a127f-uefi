@@ -31,12 +31,49 @@ VOID UartInit(VOID)
        (CHAR16 *)PcdGetPtr(PcdFirmwareVersionString), __TIME__, __DATE__));
 }
 
+#ifdef ENABLE_EARLY_REBOOT_MARKER
+STATIC
+UINT64
+ReadCntVct (
+  VOID
+  )
+{
+  UINT64 Value;
+  __asm__ volatile ("mrs %0, cntvct_el0" : "=r" (Value));
+  return Value;
+}
+#endif
+
 VOID PlatformInitialize()
 {
   // S-Boot on Exynos 850 does not program CNTFRQ_EL0 (the stock DTB carries
   // clock-frequency = <26000000> for Linux). UEFI's timer driver reads it,
   // so set it here before DXE starts.
   ArmWriteCntFrq(FixedPcdGet32(PcdArmArchTimerFreqInHz));
+
+#ifdef ENABLE_EARLY_REBOOT_MARKER
+  //
+  // Liveness test: if CEntryPoint / PrePi is reached, wait ~5 s and then
+  // pulse the PMU software reset so the phone visibly reboots in a loop.
+  // If the splash never restarts, execution died before PrePi (BootShim).
+  //
+  {
+    UINT64 Start = ReadCntVct ();
+    UINT64 Ticks = 5ULL * FixedPcdGet32(PcdArmArchTimerFreqInHz);
+    UINTN  Guard = 0;
+
+    while (((ReadCntVct () - Start) < Ticks) && (Guard < 0x80000000U)) {
+      __asm__ volatile ("yield");
+      Guard++;
+    }
+
+    MmioWrite32 (0x11863A00UL, 2U); // PMU_SYSTEM_CONFIGURATION = SWRESET
+    ArmDataSynchronizationBarrier ();
+    for (;;) {
+      __asm__ volatile ("wfi");
+    }
+  }
+#endif
 
   /**/
   //enable fb (DECON_F on Exynos 850)
